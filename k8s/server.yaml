@@ -1,0 +1,101 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: takserver
+  namespace: takserver
+  labels:
+    app: takserver
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: takserver
+  template:
+    metadata:
+      labels:
+        app: takserver
+    spec:
+      initContainers:
+        - name: wait-for-db
+          image: postgis/postgis:15-3.3
+          command:
+            - /bin/bash
+            - -c
+            - |
+              echo "Waiting for database..."
+              until pg_isready -h takserver-db -p 5432 -U "$POSTGRES_USER"; do
+                echo "Database not ready, retrying in 5s..."
+                sleep 5
+              done
+              echo "Database is ready"
+          envFrom:
+            - secretRef:
+                name: takserver-secret
+      containers:
+        - name: takserver
+          image: takserver:5.7-RELEASE-14
+          imagePullPolicy: Never
+          envFrom:
+            - secretRef:
+                name: takserver-secret
+          ports:
+            - containerPort: 8089
+            - containerPort: 8443
+            - containerPort: 8444
+            - containerPort: 8446
+            - containerPort: 9000
+            - containerPort: 9001
+          volumeMounts:
+            - name: takserver-data
+              mountPath: /opt/tak/data
+      volumes:
+        - name: takserver-data
+          persistentVolumeClaim:
+            claimName: takserver-data
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: takserver-data
+  namespace: takserver
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: takserver-service
+  namespace: takserver
+spec:
+  selector:
+    app: takserver
+  ports:
+    - name: ssl-client
+      protocol: TCP
+      port: 8089
+      targetPort: 8089
+    - name: https
+      protocol: TCP
+      port: 8443
+      targetPort: 8443
+    - name: cert-https
+      protocol: TCP
+      port: 8444
+      targetPort: 8444
+    - name: cert-https-no-auth
+      protocol: TCP
+      port: 8446
+      targetPort: 8446
+    - name: api
+      protocol: TCP
+      port: 9000
+      targetPort: 9000
+    - name: messaging
+      protocol: TCP
+      port: 9001
+      targetPort: 9001
+  type: LoadBalancer

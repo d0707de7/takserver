@@ -1,0 +1,11 @@
+---
+dataRetentionMap:
+  cot: 86400
+  files: 86400
+  missionpackages: null
+  missions: null
+  geochat: 86400
+
+retentionSettings:
+  files:
+    exemptKeywords: []

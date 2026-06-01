@@ -1,0 +1,16 @@
+.direnv
+/tak-server-db.tar
+/tak-server.tar
+/webadmin.p12
+/root-ca.pem
+*-itak.zip
+
+# takcli artifacts
+/takcli/
+
+# iTAK/ATAK package artifacts (generated in repo root).
+/config.pref
+/*.p12
+/*.pem
+/*.jks
+.DS_Store

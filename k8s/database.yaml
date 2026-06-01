@@ -1,0 +1,79 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: takserver-db
+  namespace: takserver
+  labels:
+    app: takserver-db
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: takserver-db
+  template:
+    metadata:
+      labels:
+        app: takserver-db
+    spec:
+      containers:
+        - name: takserver-db
+          image: postgis/postgis:15-3.3
+          envFrom:
+            - secretRef:
+                name: takserver-secret
+          ports:
+            - containerPort: 5432
+          args:
+            - "postgres"
+            - "-c"
+            - "max_wal_size=1GB"
+            - "-c"
+            - "min_wal_size=80MB"
+            - "-c"
+            - "wal_keep_size=0"
+            - "-c"
+            - "checkpoint_timeout=5min"
+            - "-c"
+            - "checkpoint_completion_target=0.9"
+          readinessProbe:
+            exec:
+              command:
+                - /bin/bash
+                - -c
+                - pg_isready -U "$POSTGRES_USER"
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          volumeMounts:
+            - name: db-data
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: db-data
+          persistentVolumeClaim:
+            claimName: takserver-db-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: takserver-db
+  namespace: takserver
+spec:
+  selector:
+    app: takserver-db
+  ports:
+    - name: postgres
+      protocol: TCP
+      port: 5432
+      targetPort: 5432
+  type: ClusterIP
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: takserver-db-data
+  namespace: takserver
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
